@@ -7,7 +7,7 @@ import { readImageMetadata } from "./image-metadata.mjs";
 const scriptPath = fileURLToPath(import.meta.url);
 const here = path.dirname(scriptPath);
 const root = path.resolve(here, "..");
-const SKIN_VERSION = "1.2.0";
+const SKIN_VERSION = "1.4.0";
 const MAX_ART_BYTES = 16 * 1024 * 1024;
 const STRONG_THEME_AUDIT_MS = 30000;
 const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "[::1]", "::1"]);
@@ -24,6 +24,7 @@ function parseArgs(argv) {
     reload: false,
     browserId: null,
     themeDir: path.join(root, "assets"),
+    petDir: null,
     pauseFile: null,
   };
   for (let i = 0; i < argv.length; i += 1) {
@@ -36,6 +37,7 @@ function parseArgs(argv) {
     else if (arg === "--timeout-ms") options.timeoutMs = Number(argv[++i]);
     else if (arg === "--browser-id") options.browserId = argv[++i];
     else if (arg === "--theme-dir") options.themeDir = path.resolve(argv[++i]);
+    else if (arg === "--pet-dir") options.petDir = path.resolve(argv[++i]);
     else if (arg === "--pause-file") options.pauseFile = path.resolve(argv[++i]);
     else if (arg === "--screenshot") options.screenshot = path.resolve(argv[++i]);
     else if (arg === "--reload") options.reload = true;
@@ -286,6 +288,10 @@ const THEME_CHOICES = {
   appearance: new Set(["auto", "light", "dark"]),
   safeArea: new Set(["auto", "left", "right", "center", "none"]),
   taskMode: new Set(["auto", "ambient", "banner", "off"]),
+  typographyPreset: new Set(["system", "editorial", "cinematic", "technical"]),
+  typographyTracking: new Set(["normal", "relaxed", "wide"]),
+  effectSurface: new Set(["default", "glass", "crystal"]),
+  effectGlow: new Set(["none", "soft", "accent"]),
 };
 
 function normalizedUnit(value, name) {
@@ -338,6 +344,10 @@ async function loadTheme(themeDir) {
   const art = raw.art && typeof raw.art === "object" && !Array.isArray(raw.art) ? raw.art : {};
   const palette = raw.palette && typeof raw.palette === "object" && !Array.isArray(raw.palette)
     ? raw.palette : {};
+  const typography = raw.typography && typeof raw.typography === "object" && !Array.isArray(raw.typography)
+    ? raw.typography : {};
+  const effects = raw.effects && typeof raw.effects === "object" && !Array.isArray(raw.effects)
+    ? raw.effects : {};
   const theme = {
     id: normalizedText(raw.id, "id", "custom", 80),
     name: normalizedText(raw.name, "name", "Codex Dream Skin", 120),
@@ -350,6 +360,18 @@ async function loadTheme(themeDir) {
       taskMode: normalizedChoice(art.taskMode, "art.taskMode", THEME_CHOICES.taskMode, "auto"),
     },
     palette: {},
+    typography: {
+      preset: normalizedChoice(
+        typography.preset, "typography.preset", THEME_CHOICES.typographyPreset, "system",
+      ),
+      tracking: normalizedChoice(
+        typography.tracking, "typography.tracking", THEME_CHOICES.typographyTracking, "normal",
+      ),
+    },
+    effects: {
+      surface: normalizedChoice(effects.surface, "effects.surface", THEME_CHOICES.effectSurface, "default"),
+      glow: normalizedChoice(effects.glow, "effects.glow", THEME_CHOICES.effectGlow, "none"),
+    },
   };
   if (typeof palette.accent === "string" && palette.accent.trim()) {
     const accent = palette.accent.trim();
@@ -388,11 +410,67 @@ async function loadTheme(themeDir) {
   };
 }
 
-async function loadPayload(themeDir = path.join(root, "assets"), candidateTheme = null) {
+async function loadPet(petDir) {
+  if (!petDir) return null;
+  const realPetDir = await fs.realpath(petDir);
+  const manifestPath = path.join(realPetDir, "pet.json");
+  let manifestText;
+  try {
+    manifestText = await fs.readFile(manifestPath, "utf8");
+  } catch (error) {
+    if (error?.code === "ENOENT") return null;
+    throw error;
+  }
+  const raw = JSON.parse(manifestText);
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new Error("Pet root must be an object");
+  const image = normalizedText(raw.image, "pet.image", null, 120);
+  if (!image || path.isAbsolute(image) || path.basename(image) !== image) {
+    throw new Error("Pet image must be a root-level relative file name");
+  }
+  const imagePath = path.resolve(realPetDir, image);
+  const relativeImage = path.relative(realPetDir, imagePath);
+  if (!relativeImage || relativeImage.startsWith("..") || path.isAbsolute(relativeImage)) {
+    throw new Error("Pet image must remain inside the active pet directory");
+  }
+  const extension = path.extname(imagePath).toLowerCase();
+  if (![".png", ".jpg", ".jpeg", ".webp"].includes(extension)) {
+    throw new Error(`Unsupported pet image format: ${extension || "missing"}`);
+  }
+  const realImagePath = await fs.realpath(imagePath);
+  const realRelativeImage = path.relative(realPetDir, realImagePath);
+  if (!realRelativeImage || realRelativeImage.startsWith("..") || path.isAbsolute(realRelativeImage)) {
+    throw new Error("Pet image cannot escape through a link or junction");
+  }
+  const imageBytes = await fs.readFile(realImagePath);
+  if (imageBytes.length < 1 || imageBytes.length > MAX_ART_BYTES || !readImageMetadata(imageBytes, extension)) {
+    throw new Error("Pet image is empty, oversized, or has unsafe dimensions");
+  }
+  const mime = extension === ".jpg" || extension === ".jpeg" ? "image/jpeg"
+    : extension === ".webp" ? "image/webp" : "image/png";
+  const [manifestStat, imageStat] = await Promise.all([fs.stat(manifestPath), fs.stat(realImagePath)]);
+  const pet = {
+    id: normalizedText(raw.id, "pet.id", null, 64),
+    name: normalizedText(raw.name, "pet.name", null, 80),
+    position: normalizedChoice(raw.position, "pet.position", new Set(["bottom-left", "bottom-right"]), "bottom-right"),
+    size: normalizedChoice(raw.size, "pet.size", new Set(["small", "medium", "large"]), "medium"),
+    motion: normalizedChoice(raw.motion, "pet.motion", new Set(["none", "float"]), "float"),
+    imageDataUrl: `data:${mime};base64,${imageBytes.toString("base64")}`,
+  };
+  return {
+    pet,
+    manifestPath,
+    imagePath: realImagePath,
+    fingerprint: createHash("sha256").update(manifestText, "utf8").update("\0").update(imageBytes).digest("hex"),
+    sourceStamp: `${manifestStat.size}:${manifestStat.mtimeMs}:${imageStat.size}:${imageStat.mtimeMs}`,
+  };
+}
+
+async function loadPayload(themeDir = path.join(root, "assets"), petDir = null, candidateTheme = null) {
   const loadedTheme = candidateTheme ?? await loadTheme(themeDir);
-  const [css, template] = await Promise.all([
+  const [css, template, loadedPet] = await Promise.all([
     fs.readFile(path.join(root, "assets", "dream-skin.css"), "utf8"),
     fs.readFile(path.join(root, "assets", "renderer-inject.js"), "utf8"),
+    loadPet(petDir),
   ]);
   const extension = path.extname(loadedTheme.imagePath).toLowerCase();
   const mime = extension === ".jpg" || extension === ".jpeg" ? "image/jpeg"
@@ -401,9 +479,23 @@ async function loadPayload(themeDir = path.join(root, "assets"), candidateTheme 
   const payload = template
     .replace("__DREAM_CSS_JSON__", JSON.stringify(css))
     .replace("__DREAM_ART_JSON__", JSON.stringify(artDataUrl))
-    .replace("__DREAM_THEME_JSON__", JSON.stringify(loadedTheme.theme));
+    .replace("__DREAM_THEME_JSON__", JSON.stringify(loadedTheme.theme))
+    .replace("__DREAM_PET_JSON__", JSON.stringify(loadedPet?.pet ?? null));
   const { imageBytes: _imageBytes, ...themeState } = loadedTheme;
-  return { ...themeState, payload };
+  const fingerprint = createHash("sha256")
+    .update(loadedTheme.fingerprint)
+    .update("\0")
+    .update(loadedPet?.fingerprint ?? "none")
+    .digest("hex");
+  return {
+    ...themeState,
+    payload,
+    fingerprint,
+    sourceStamp: `${loadedTheme.sourceStamp}|${loadedPet?.sourceStamp ?? "none"}`,
+    pet: loadedPet?.pet ?? null,
+    petManifestPath: loadedPet?.manifestPath ?? null,
+    petImagePath: loadedPet?.imagePath ?? null,
+  };
 }
 
 async function fileExists(filePath) {
@@ -416,12 +508,33 @@ async function fileExists(filePath) {
   }
 }
 
-async function readThemeSourceStamp(loadedTheme) {
+async function readPayloadSourceStamp(loadedTheme, petDir) {
   const [themeStat, imageStat] = await Promise.all([
     fs.stat(loadedTheme.themePath),
     fs.stat(loadedTheme.imagePath),
   ]);
-  return `${themeStat.size}:${themeStat.mtimeMs}:${imageStat.size}:${imageStat.mtimeMs}`;
+  let petStamp = "none";
+  if (petDir) {
+    if (loadedTheme.petManifestPath && loadedTheme.petImagePath) {
+      try {
+        const [petStat, petImageStat] = await Promise.all([
+          fs.stat(loadedTheme.petManifestPath),
+          fs.stat(loadedTheme.petImagePath),
+        ]);
+        petStamp = `${petStat.size}:${petStat.mtimeMs}:${petImageStat.size}:${petImageStat.mtimeMs}`;
+      } catch (error) {
+        if (error?.code !== "ENOENT") throw error;
+      }
+    } else {
+      try {
+        const petStat = await fs.stat(path.join(petDir, "pet.json"));
+        if (petStat.isFile()) petStamp = "present";
+      } catch (error) {
+        if (error?.code !== "ENOENT") throw error;
+      }
+    }
+  }
+  return `${themeStat.size}:${themeStat.mtimeMs}:${imageStat.size}:${imageStat.mtimeMs}|${petStamp}`;
 }
 
 async function probeSession(session) {
@@ -647,7 +760,7 @@ async function capture(session, outputPath) {
 async function runOneShot(options) {
   const connected = await connectCodexTargets(options.port, options.timeoutMs, options.browserId);
   const loadedPayload = (options.mode === "once" || options.reload)
-    ? await loadPayload(options.themeDir) : null;
+    ? await loadPayload(options.themeDir, options.petDir) : null;
   const payload = loadedPayload?.payload ?? null;
   const results = [];
   let screenshotCaptured = false;
@@ -734,7 +847,7 @@ async function runWatch(options) {
   process.on("SIGTERM", stop);
 
   try {
-    loadedPayload = await loadPayload(options.themeDir);
+    loadedPayload = await loadPayload(options.themeDir, options.petDir);
     lastStrongThemeAuditAt = Date.now();
     paused = await fileExists(options.pauseFile);
     while (!stopping) {
@@ -766,18 +879,18 @@ async function runWatch(options) {
           let shouldAudit = !loadedPayload || now - lastStrongThemeAuditAt >= STRONG_THEME_AUDIT_MS;
           if (!shouldAudit) {
             try {
-              shouldAudit = await readThemeSourceStamp(loadedPayload) !== loadedPayload.sourceStamp;
+              shouldAudit = await readPayloadSourceStamp(loadedPayload, options.petDir) !== loadedPayload.sourceStamp;
             } catch {
               shouldAudit = true;
             }
           }
           if (shouldAudit) {
-            const candidateTheme = await loadTheme(options.themeDir);
+            const candidatePayload = await loadPayload(options.themeDir, options.petDir);
             lastStrongThemeAuditAt = now;
-            if (!loadedPayload || candidateTheme.fingerprint !== loadedPayload.fingerprint) {
-              nextPayload = await loadPayload(options.themeDir, candidateTheme);
+            if (!loadedPayload || candidatePayload.fingerprint !== loadedPayload.fingerprint) {
+              nextPayload = candidatePayload;
             } else {
-              loadedPayload.sourceStamp = candidateTheme.sourceStamp;
+              loadedPayload.sourceStamp = candidatePayload.sourceStamp;
             }
           }
         } catch (error) {
@@ -979,8 +1092,8 @@ if (path.resolve(process.argv[1] || "") === path.resolve(scriptPath)) {
   }
   console.log(JSON.stringify({ pass: true, version: SKIN_VERSION, test: "loopback-cdp-validation" }));
   } else if (options.mode === "check-payload") {
-    const loaded = await loadPayload(options.themeDir);
-    const unresolved = ["__DREAM_CSS_JSON__", "__DREAM_ART_JSON__", "__DREAM_THEME_JSON__"]
+    const loaded = await loadPayload(options.themeDir, options.petDir);
+    const unresolved = ["__DREAM_CSS_JSON__", "__DREAM_ART_JSON__", "__DREAM_THEME_JSON__", "__DREAM_PET_JSON__"]
       .some((placeholder) => loaded.payload.includes(placeholder));
     if (unresolved) {
       throw new Error("Payload placeholders were not fully replaced");
@@ -993,6 +1106,7 @@ if (path.resolve(process.argv[1] || "") === path.resolve(scriptPath)) {
       appearance: loaded.theme.appearance,
       art: loaded.theme.art,
       artMetadata: loaded.theme.artMetadata ?? null,
+      petId: loaded.pet?.id ?? null,
     }));
   } else if (options.mode === "watch") await runWatch(options);
   else await runOneShot(options);

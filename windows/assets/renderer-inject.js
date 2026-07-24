@@ -1,7 +1,8 @@
-((cssText, artDataUrl, rawConfig) => {
+((cssText, artDataUrl, rawConfig, rawPet) => {
   const STATE_KEY = "__CODEX_DREAM_SKIN_STATE__";
   const STYLE_ID = "codex-dream-skin-style";
   const CHROME_ID = "codex-dream-skin-chrome";
+  const PET_ID = "codex-dream-skin-pet";
   const ROOT_CLASSES = [
     "codex-dream-skin",
     "dream-theme-light",
@@ -18,6 +19,19 @@
     "dream-task-ambient",
     "dream-task-banner",
     "dream-task-off",
+    "dream-type-system",
+    "dream-type-editorial",
+    "dream-type-cinematic",
+    "dream-type-technical",
+    "dream-tracking-normal",
+    "dream-tracking-relaxed",
+    "dream-tracking-wide",
+    "dream-surface-default",
+    "dream-surface-glass",
+    "dream-surface-crystal",
+    "dream-glow-none",
+    "dream-glow-soft",
+    "dream-glow-accent",
   ];
   const ROOT_PROPERTIES = [
     "--dream-art",
@@ -74,6 +88,8 @@
       ? art.taskMode
       : "auto";
     const metadataRatio = Number(config?.artMetadata?.ratio);
+    const typography = config.typography && typeof config.typography === "object" ? config.typography : {};
+    const effects = config.effects && typeof config.effects === "object" ? config.effects : {};
     return {
       appearance,
       safeArea,
@@ -81,6 +97,14 @@
       focusX: hasNumber(art.focusX) ? clamp(art.focusX) : null,
       focusY: hasNumber(art.focusY) ? clamp(art.focusY) : null,
       accent: safeAccent,
+      typographyPreset: ["system", "editorial", "cinematic", "technical"].includes(typography.preset)
+        ? typography.preset : "system",
+      typographyTracking: ["normal", "relaxed", "wide"].includes(typography.tracking)
+        ? typography.tracking : "normal",
+      effectSurface: ["default", "glass", "crystal"].includes(effects.surface)
+        ? effects.surface : "default",
+      effectGlow: ["none", "soft", "accent"].includes(effects.glow)
+        ? effects.glow : "none",
       initialAspect: Number.isFinite(metadataRatio) && metadataRatio > 0 ? metadataRatio : null,
     };
   };
@@ -90,6 +114,7 @@
   if (previous?.timer) clearInterval(previous.timer);
   if (previous?.scheduler?.timeout) clearTimeout(previous.scheduler.timeout);
   if (previous?.artUrl) URL.revokeObjectURL(previous.artUrl);
+  if (previous?.petUrl) URL.revokeObjectURL(previous.petUrl);
   const artUrl = (() => {
     const comma = artDataUrl.indexOf(",");
     const binary = atob(artDataUrl.slice(comma + 1));
@@ -99,6 +124,20 @@
     return URL.createObjectURL(new Blob([bytes], { type: mime }));
   })();
   const config = normalizeConfig(rawConfig);
+  const pet = rawPet && typeof rawPet === "object" &&
+    ["bottom-left", "bottom-right"].includes(rawPet.position) &&
+    ["small", "medium", "large"].includes(rawPet.size) &&
+    ["none", "float"].includes(rawPet.motion) &&
+    typeof rawPet.imageDataUrl === "string" && rawPet.imageDataUrl.startsWith("data:image/")
+    ? rawPet : null;
+  const petUrl = pet ? (() => {
+    const comma = pet.imageDataUrl.indexOf(",");
+    const binary = atob(pet.imageDataUrl.slice(comma + 1));
+    const bytes = new Uint8Array(binary.length);
+    for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
+    const mime = /^data:([^;,]+)/.exec(pet.imageDataUrl)?.[1] || "image/png";
+    return URL.createObjectURL(new Blob([bytes], { type: mime }));
+  })() : null;
   let profile = {
     ...defaultProfile,
     aspect: config.initialAspect ?? defaultProfile.aspect,
@@ -285,6 +324,7 @@
     document.querySelectorAll(`.${HOME_UTILITY_CLASS}`).forEach((node) => node.classList.remove(HOME_UTILITY_CLASS));
     document.getElementById(STYLE_ID)?.remove();
     document.getElementById(CHROME_ID)?.remove();
+    document.getElementById(PET_ID)?.remove();
   };
 
   const applyProfile = (root) => {
@@ -311,6 +351,18 @@
     }
     for (const value of ["ambient", "banner", "off"]) {
       root.classList.toggle(`dream-task-${value}`, taskMode === value);
+    }
+    for (const value of ["system", "editorial", "cinematic", "technical"]) {
+      root.classList.toggle(`dream-type-${value}`, config.typographyPreset === value);
+    }
+    for (const value of ["normal", "relaxed", "wide"]) {
+      root.classList.toggle(`dream-tracking-${value}`, config.typographyTracking === value);
+    }
+    for (const value of ["default", "glass", "crystal"]) {
+      root.classList.toggle(`dream-surface-${value}`, config.effectSurface === value);
+    }
+    for (const value of ["none", "soft", "accent"]) {
+      root.classList.toggle(`dream-glow-${value}`, config.effectGlow === value);
     }
     root.style.setProperty("--dream-art", `url("${artUrl}")`);
     root.style.setProperty("--dream-art-position", `${Math.round(focusX * 100)}% ${Math.round(focusY * 100)}%`);
@@ -368,6 +420,24 @@
       document.body.appendChild(chrome);
     }
     chrome.classList.toggle("dream-home-shell", Boolean(home));
+
+    let petNode = document.getElementById(PET_ID);
+    if (!pet || !petUrl) {
+      petNode?.remove();
+    } else {
+      if (!petNode || petNode.parentElement !== document.body) {
+        petNode?.remove();
+        petNode = document.createElement("img");
+        petNode.id = PET_ID;
+        petNode.setAttribute("alt", "");
+        petNode.setAttribute("aria-hidden", "true");
+        document.body.appendChild(petNode);
+      }
+      petNode.src = petUrl;
+      petNode.dataset.position = pet.position;
+      petNode.dataset.size = pet.size;
+      petNode.dataset.motion = pet.motion;
+    }
   };
 
   const cleanup = () => {
@@ -379,6 +449,7 @@
     if (state?.timer) clearInterval(state.timer);
     if (state?.scheduler?.timeout) clearTimeout(state.scheduler.timeout);
     if (state?.artUrl) URL.revokeObjectURL(state.artUrl);
+    if (state?.petUrl) URL.revokeObjectURL(state.petUrl);
     delete window[STATE_KEY];
     return true;
   };
@@ -403,7 +474,7 @@
   });
   const timer = setInterval(ensure, 5000);
   window[STATE_KEY] = {
-    ensure, cleanup, observer, timer, scheduler, artUrl, profile, config, installToken, version: "1.2.0",
+    ensure, cleanup, observer, timer, scheduler, artUrl, petUrl, profile, config, installToken, version: "1.4.0",
   };
   ensure();
   analyzeArt().then((result) => {
@@ -413,5 +484,5 @@
     state.profile = result;
     ensure();
   });
-  return { installed: true, version: "1.2.0", adaptive: true };
-})(__DREAM_CSS_JSON__, __DREAM_ART_JSON__, __DREAM_THEME_JSON__)
+  return { installed: true, version: "1.4.0", adaptive: true, pet: Boolean(pet) };
+})(__DREAM_CSS_JSON__, __DREAM_ART_JSON__, __DREAM_THEME_JSON__, __DREAM_PET_JSON__)

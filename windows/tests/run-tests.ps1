@@ -870,6 +870,13 @@ try {
     (Join-Path $PSScriptRoot 'image-metadata.test.mjs'))
   if ($imageMetadataTest.ExitCode -ne 0) { throw 'Image metadata regression test failed.' }
 
+  & (Join-Path $PSScriptRoot 'tray-gui.test.ps1')
+  & (Join-Path $PSScriptRoot 'theme-options.test.ps1')
+  & (Join-Path $PSScriptRoot 'theme-package.test.ps1')
+  & (Join-Path $PSScriptRoot 'pet-package.test.ps1')
+  & (Join-Path $PSScriptRoot 'tray-single-instance.test.ps1')
+  & (Join-Path $PSScriptRoot 'installer-package.test.ps1')
+
   Write-Host 'PASS: config transactions, restore scoping, state safety, argument quoting, and loopback CDP validation.'
 } finally {
   Remove-Item -LiteralPath $temporaryRoot -Recurse -Force -ErrorAction SilentlyContinue

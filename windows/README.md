@@ -25,7 +25,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\install-dream-
 安装器会校验官方 Codex Store 包和 Node.js，保存可恢复的外观配置，并初始化本地主题仓库。默认还会创建这些快捷方式：
 
 - `Codex Dream Skin`：启动或重新应用皮肤。
-- `Codex Dream Skin - Tray`：打开系统托盘主题控制。
+- `Codex Dream Skin - Tray`：打开主题控制中心，并常驻系统托盘；最小化或关闭窗口会隐藏到托盘。
 - `Codex Dream Skin - Restore`：恢复官方外观并关闭已保存的 CDP 会话。
 
 安装命令中的 `Bypass` 只作用于这一次由用户明确发起的安装进程。安装器会先校验运行时副本的 SHA-256，再仅对 `%LOCALAPPDATA%\CodexDreamSkin\engine` 中受管的 PowerShell 副本清除下载区标记。日常快捷方式使用 `RemoteSigned`，不会绕过系统或企业组策略。
@@ -35,6 +35,16 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\install-dream-
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\install-dream-skin.ps1 -Port 9444
 ```
+
+## 构建中文安装包
+
+项目提供 Inno Setup 7 安装器配置，安装器名称为 `cedex-Theme`，会使用 `installer\cedex-theme.ico` 作为应用图标，并在安装阶段调用真实的 Dream Skin 安装流程：
+
+```powershell
+& 'D:\Programs\Inno Setup 7\ISCC.exe' .\installer\cedex-theme.iss
+```
+
+生成文件位于仓库根目录的 `dist\cedex-Theme.exe`。安装器会创建中文开始菜单入口，可选创建桌面入口；卸载时会恢复 Codex 官方外观，但不会删除已保存主题、导入图片或 Codex 宠物库。
 
 ## 更新
 
@@ -69,14 +79,57 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\verify-dream-s
 
 ## 更换和保存主题
 
-打开 `Codex Dream Skin - Tray` 后可以：
+打开 `Codex Dream Skin - Tray` 后会显示原生 Windows 主题控制中心。关闭或最小化窗口会隐藏到系统托盘，双击托盘图标可重新打开。控制中心可以：
 
 - 更换 PNG、JPEG 或 WebP 背景图。
 - 保存当前主题并从「已保存主题」切换。
+- 导入别人制作的 `.codexskin` 主题包，或把选中的本地主题导出后分享。
+- 打开「Codex 宠物」，一键导入并启用 `.codexpet` 宠物包，随后可随时切换或关闭宠物。
+- 在「主题细节」里设置浅色/深色外观、文字安全区、任务页背景模式、画面焦点和强调色。
 - 暂停或继续显示皮肤。
 - 重新应用主题，或完整恢复 Codex。
 
+Dream Skin 并不只是替换壁纸。`assets/dream-skin.css` 还会统一调整侧栏、标题栏、卡片、输入框、按钮、边框、透明度、字体栈和首页/任务页布局。Windows 当前允许每套主题覆盖背景图、明暗外观、焦点、安全区、任务页模式与强调色；其余字体和组件造型属于共享 CSS 皮肤层，如需按主题继续细分，应同时扩展 `theme.json`、`renderer-inject.js` 和 CSS 变量，不能只向 JSON 写入渲染器不认识的字段。
+
 导入图片必须是纯背景，不要使用包含窗口、侧栏、输入框、文字或按钮的效果截图。图片上限为 16 MB；宽或高不能超过 16384 像素，总像素不能超过 5000 万。
+
+### 制作和分享主题包
+
+每个安装实例都使用自己的 `%LOCALAPPDATA%\CodexDreamSkin` 本地主题库。安装后默认内置「桥本有菜」主题；其他主题不会连接在线商店，也不会自动下载，需要用户主动导入主题包。
+
+制作主题包的推荐流程：
+
+1. 导入纯背景图，在「主题细节」中调整外观、焦点、安全区、任务页模式和强调色。
+2. 点击「保存主题」，在右侧主题库中选中刚保存的主题。
+3. 点击「导出主题包」，得到一个可分享的 `.codexskin` 文件。
+4. 其他用户在自己的控制中心点击「导入主题包」，导入成功后即可在右侧列表中切换。
+
+`.codexskin` 本质上是一个受限 ZIP，包根目录必须且只能包含：
+
+- `theme.json`：`schemaVersion` 必须为 `1`，并包含安全的主题 ID、名称和渲染参数。
+- 一张由 `theme.json.image` 引用的 PNG、JPEG 或 WebP 图片。
+
+导入器会拒绝路径穿越、额外文件、重复文件、非法主题 ID、不安全颜色、超限或损坏图片，以及与本地已有主题相同的 ID。导入先在临时目录完整校验，成功后才加入本地主题库，不会覆盖当前主题或同名安装。
+
+### 制作和分享 Codex 宠物
+
+控制中心的「Codex 宠物」窗口维护一套独立于主题的本地宠物库。点击「导入并启用」选择 `.codexpet` 文件即可在一次操作中完成安装和切换；双击已安装宠物或点击「切换宠物」可再次切换，「关闭宠物」只关闭当前显示，不会删除宠物库。
+
+`.codexpet` 也是受限 ZIP，包根目录必须且只能包含 `pet.json` 和它引用的一张 PNG、JPEG 或 WebP 图片。示例 `pet.json`：
+
+```json
+{
+  "schemaVersion": 1,
+  "id": "my-floating-cat",
+  "name": "我的悬浮猫",
+  "image": "pet.png",
+  "position": "bottom-right",
+  "size": "medium",
+  "motion": "float"
+}
+```
+
+`id` 使用 1–64 位 ASCII 字母、数字、点、下划线或连字符，且首位必须是字母或数字；`position` 可选 `bottom-left` / `bottom-right`，`size` 可选 `small` / `medium` / `large`，`motion` 可选 `none` / `float`。把这两个文件直接压缩到 ZIP 根目录后，将扩展名改为 `.codexpet` 即可分享。导入器使用与主题包相同的路径穿越、重复条目、大小和图片完整性防护，并拒绝覆盖同 ID 宠物。
 
 ## 恢复与卸载快捷方式
 
@@ -103,6 +156,8 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\restore-dream-
 | Dream Skin 状态根目录 | `%LOCALAPPDATA%\CodexDreamSkin` |
 | 当前主题 | `%LOCALAPPDATA%\CodexDreamSkin\active-theme` |
 | 已保存主题 | `%LOCALAPPDATA%\CodexDreamSkin\themes` |
+| 当前宠物 | `%LOCALAPPDATA%\CodexDreamSkin\active-pet` |
+| 已安装宠物 | `%LOCALAPPDATA%\CodexDreamSkin\pets` |
 | 导入图片归档 | `%LOCALAPPDATA%\CodexDreamSkin\images` |
 | 会话状态 | `%LOCALAPPDATA%\CodexDreamSkin\state.json` |
 | 注入器日志 | `%LOCALAPPDATA%\CodexDreamSkin\injector.log` |

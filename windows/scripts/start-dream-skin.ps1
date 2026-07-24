@@ -12,6 +12,7 @@ $PortExplicit = $PSBoundParameters.ContainsKey('Port')
 $Injector = Join-Path $PSScriptRoot 'injector.mjs'
 . (Join-Path $PSScriptRoot 'common-windows.ps1')
 . (Join-Path $PSScriptRoot 'theme-windows.ps1')
+. (Join-Path $PSScriptRoot 'pet-windows.ps1')
 
 $operationLock = Enter-DreamSkinOperationLock
 try {
@@ -28,6 +29,7 @@ try {
   $StderrPath = Join-Path $StateRoot 'injector-error.log'
   $VerifyPath = Join-Path $StateRoot 'verify.log'
   $themePaths = Initialize-DreamSkinThemeStore -SkillRoot (Split-Path -Parent $PSScriptRoot) -StateRoot $StateRoot
+  $petPaths = Initialize-DreamSkinPetStore -StateRoot $StateRoot
   $pauseWasSet = Test-DreamSkinPaused -StateRoot $StateRoot
 
   $previousState = Read-DreamSkinState -Path $StatePath
@@ -173,7 +175,7 @@ try {
       Exit-DreamSkinOperationLock -Mutex $operationLock
       $operationLock = $null
       & $node.Path $Injector --watch --port $Port --browser-id $cdpIdentity.BrowserId `
-        --theme-dir $themePaths.Active --pause-file $themePaths.PauseFile
+        --theme-dir $themePaths.Active --pet-dir $petPaths.Active --pause-file $themePaths.PauseFile
       $foregroundExitCode = $LASTEXITCODE
       if ($foregroundExitCode -ne 0 -and $pauseWasSet) {
         Set-DreamSkinPaused -Paused $true -StateRoot $StateRoot | Out-Null
@@ -194,7 +196,8 @@ try {
   try {
     $injectorArgs = @((ConvertTo-DreamSkinProcessArgument -Value $Injector), '--watch', '--port', "$Port",
       '--browser-id', $cdpIdentity.BrowserId, '--theme-dir',
-      (ConvertTo-DreamSkinProcessArgument -Value $themePaths.Active), '--pause-file',
+      (ConvertTo-DreamSkinProcessArgument -Value $themePaths.Active), '--pet-dir',
+      (ConvertTo-DreamSkinProcessArgument -Value $petPaths.Active), '--pause-file',
       (ConvertTo-DreamSkinProcessArgument -Value $themePaths.PauseFile))
     $daemon = Start-Process -FilePath $node.Path -ArgumentList $injectorArgs -WindowStyle Hidden -PassThru `
       -RedirectStandardOutput $StdoutPath -RedirectStandardError $StderrPath
@@ -220,6 +223,7 @@ try {
       browserId = $cdpIdentity.BrowserId
       profilePath = $ProfilePath
       themeDir = $themePaths.Active
+      petDir = $petPaths.Active
       pauseFile = $themePaths.PauseFile
       createdAt = (Get-Date).ToUniversalTime().ToString('o')
     }

@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "id": "pet-tiga-light-of-hope",
+  "name": "迪迦·光之希望",
+  "image": "tiga-pet.png",
+  "position": "bottom-right",
+  "size": "medium",
+  "motion": "float"
+}

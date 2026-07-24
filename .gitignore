@@ -12,3 +12,4 @@ runtime/
 # local agent context
 AGENTS.md
 TASK_PROGRESS.md
+.omo/

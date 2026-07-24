@@ -397,6 +397,59 @@ function Set-DreamSkinPaused {
   return $Paused
 }
 
+function Set-DreamSkinActiveThemeOptions {
+  param(
+    [string]$StateRoot = (Join-Path $env:LOCALAPPDATA 'CodexDreamSkin'),
+    [ValidateSet('auto', 'light', 'dark')][string]$Appearance,
+    [ValidateSet('auto', 'left', 'right', 'center', 'none')][string]$SafeArea,
+    [ValidateSet('auto', 'ambient', 'banner', 'off')][string]$TaskMode,
+    [AllowNull()][Nullable[double]]$FocusX,
+    [AllowNull()][Nullable[double]]$FocusY,
+    [AllowEmptyString()][string]$Accent
+  )
+  $paths = Get-DreamSkinThemePaths -StateRoot $StateRoot
+  $active = Read-DreamSkinTheme -ThemeDirectory $paths.Active
+  $theme = $active.Theme | ConvertTo-Json -Depth 8 | ConvertFrom-Json
+  if (-not $theme.art) {
+    $theme | Add-Member -NotePropertyName art -NotePropertyValue ([pscustomobject]@{}) -Force
+  }
+  if (-not $theme.palette) {
+    $theme | Add-Member -NotePropertyName palette -NotePropertyValue ([pscustomobject]@{}) -Force
+  }
+
+  if ($PSBoundParameters.ContainsKey('Appearance')) { $theme.appearance = $Appearance }
+  if ($PSBoundParameters.ContainsKey('SafeArea')) {
+    $theme.art | Add-Member -NotePropertyName safeArea -NotePropertyValue $SafeArea -Force
+  }
+  if ($PSBoundParameters.ContainsKey('TaskMode')) {
+    $theme.art | Add-Member -NotePropertyName taskMode -NotePropertyValue $TaskMode -Force
+  }
+  foreach ($focusName in @('FocusX', 'FocusY')) {
+    if (-not $PSBoundParameters.ContainsKey($focusName)) { continue }
+    $value = $PSBoundParameters[$focusName]
+    if ($null -ne $value -and ([double]::IsNaN([double]$value) -or
+        [double]::IsInfinity([double]$value) -or $value -lt 0 -or $value -gt 1)) {
+      throw "$focusName must be between 0 and 1, or empty for automatic analysis."
+    }
+    $propertyName = $focusName.Substring(0, 1).ToLowerInvariant() + $focusName.Substring(1)
+    $theme.art | Add-Member -NotePropertyName $propertyName -NotePropertyValue $value -Force
+  }
+  if ($PSBoundParameters.ContainsKey('Accent')) {
+    $trimmedAccent = $Accent.Trim()
+    if ($trimmedAccent -and $trimmedAccent -notmatch '^#[0-9a-fA-F]{6}$') {
+      throw 'Accent color must use six-digit hexadecimal notation, such as #6C83FF.'
+    }
+    if ($trimmedAccent) {
+      $theme.palette | Add-Member -NotePropertyName accent -NotePropertyValue $trimmedAccent.ToUpperInvariant() -Force
+    } else {
+      $theme.palette.PSObject.Properties.Remove('accent')
+    }
+  }
+
+  Write-DreamSkinTheme -ThemeDirectory $paths.Active -Theme $theme
+  return Read-DreamSkinTheme -ThemeDirectory $paths.Active
+}
+
 function Test-DreamSkinPaused {
   param([string]$StateRoot = (Join-Path $env:LOCALAPPDATA 'CodexDreamSkin'))
   return (Test-Path -LiteralPath (Get-DreamSkinThemePaths -StateRoot $StateRoot).PauseFile -PathType Leaf)

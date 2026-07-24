@@ -8,10 +8,11 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const windowsRoot = path.resolve(here, "..");
 const template = await fs.readFile(path.join(windowsRoot, "assets", "renderer-inject.js"), "utf8");
 const css = await fs.readFile(path.join(windowsRoot, "assets", "dream-skin.css"), "utf8");
-const buildPayload = (config = {}) => template
+const buildPayload = (config = {}, pet = null) => template
   .replace("__DREAM_CSS_JSON__", JSON.stringify(".fixture { color: blue; }"))
   .replace("__DREAM_ART_JSON__", JSON.stringify("data:image/png;base64,AA=="))
-  .replace("__DREAM_THEME_JSON__", JSON.stringify(config));
+  .replace("__DREAM_THEME_JSON__", JSON.stringify(config))
+  .replace("__DREAM_PET_JSON__", JSON.stringify(pet));
 const payload = buildPayload();
 
 assert.doesNotMatch(
@@ -236,6 +237,7 @@ assert.equal(main.rootClasses.has("codex-dream-skin"), true);
 assert.equal(main.rootStyles.get("--dream-art"), 'url("blob:fixture-1")');
 assert.equal(main.nodes.has("codex-dream-skin-style"), true);
 assert.equal(main.nodes.has("codex-dream-skin-chrome"), true);
+assert.equal(main.nodes.has("codex-dream-skin-pet"), false);
 assert.equal(main.rootClasses.has("dream-theme-dark"), true);
 assert.equal(main.rootClasses.has("dream-art-standard"), true);
 assert.equal(main.rootClasses.has("dream-task-ambient"), true);
@@ -246,6 +248,25 @@ assert.equal(main.rootClasses.has("dream-theme-dark"), false);
 assert.equal(main.nodes.has("codex-dream-skin-style"), false);
 assert.equal(main.nodes.has("codex-dream-skin-chrome"), false);
 assert.deepEqual(main.revokedUrls, ["blob:fixture-1"]);
+
+const petFixture = createFixture({ shellPresent: true });
+const petResult = vm.runInNewContext(buildPayload({}, {
+  id: "pocket-fox",
+  name: "Pocket Fox",
+  imageDataUrl: "data:image/png;base64,AA==",
+  position: "bottom-right",
+  size: "medium",
+  motion: "float",
+}), petFixture.context);
+const petNode = petFixture.nodes.get("codex-dream-skin-pet");
+assert.equal(petResult.pet, true);
+assert.equal(petNode?.dataset.position, "bottom-right");
+assert.equal(petNode?.dataset.size, "medium");
+assert.equal(petNode?.dataset.motion, "float");
+assert.equal(petNode?.src, "blob:fixture-2");
+assert.equal(petFixture.context.window.__CODEX_DREAM_SKIN_STATE__.cleanup(), true);
+assert.equal(petFixture.nodes.has("codex-dream-skin-pet"), false);
+assert.deepEqual(petFixture.revokedUrls, ["blob:fixture-1", "blob:fixture-2"]);
 
 const reinjected = createFixture({ shellPresent: true });
 vm.runInNewContext(payload, reinjected.context);
@@ -282,6 +303,8 @@ const configuredPayload = buildPayload({
   appearance: "light",
   palette: { accent: "#d45a70" },
   art: { focusX: .15, focusY: .8, safeArea: "right", taskMode: "off" },
+  typography: { preset: "cinematic", tracking: "wide" },
+  effects: { surface: "crystal", glow: "accent" },
 });
 const configuredResult = vm.runInNewContext(configuredPayload, configured.context);
 assert.equal(configuredResult.adaptive, true);
@@ -290,6 +313,10 @@ assert.equal(configured.rootClasses.has("dream-theme-dark"), false);
 assert.equal(configured.rootClasses.has("dream-focus-left"), true);
 assert.equal(configured.rootClasses.has("dream-safe-right"), true);
 assert.equal(configured.rootClasses.has("dream-task-off"), true);
+assert.equal(configured.rootClasses.has("dream-type-cinematic"), true);
+assert.equal(configured.rootClasses.has("dream-tracking-wide"), true);
+assert.equal(configured.rootClasses.has("dream-surface-crystal"), true);
+assert.equal(configured.rootClasses.has("dream-glow-accent"), true);
 assert.equal(configured.rootStyles.get("--dream-art-position"), "15% 80%");
 assert.equal(configured.rootStyles.get("--dream-accent"), "#d45a70");
 assert.equal(configured.routeClasses.has("dream-home"), true);

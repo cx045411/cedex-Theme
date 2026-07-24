@@ -26,6 +26,13 @@
   --dream-task-immersive-edge: color-mix(in oklab, var(--dream-surface) 86%, transparent);
   --dream-task-immersive-mid: color-mix(in oklab, var(--dream-surface) 78%, transparent);
   --dream-task-immersive-far: color-mix(in oklab, var(--dream-surface) 66%, transparent);
+  --dream-font-ui: "Segoe UI Variable Text", "Segoe UI", "Microsoft YaHei UI", system-ui, sans-serif;
+  --dream-font-display: var(--dream-font-ui);
+  --dream-ui-tracking: normal;
+  --dream-display-tracking: -.015em;
+  --dream-material-blur: 14px;
+  --dream-material-saturation: 1.06;
+  --dream-theme-glow: transparent;
 }
 
 :root.codex-dream-skin.dream-theme-dark {
@@ -55,10 +62,78 @@
   --dream-task-immersive-far: color-mix(in oklab, var(--dream-surface) 60%, transparent);
 }
 
+#codex-dream-skin-pet {
+  position: fixed;
+  z-index: 38;
+  bottom: 22px;
+  width: 150px;
+  height: 150px;
+  object-fit: contain;
+  object-position: center bottom;
+  pointer-events: none;
+  user-select: none;
+  filter: drop-shadow(0 12px 22px rgb(0 0 0 / .24));
+  transform-origin: center bottom;
+}
+
+#codex-dream-skin-pet[data-position="bottom-left"] { left: 310px; }
+#codex-dream-skin-pet[data-position="bottom-right"] { right: 24px; }
+#codex-dream-skin-pet[data-size="small"] { width: 112px; height: 112px; }
+#codex-dream-skin-pet[data-size="large"] { width: 190px; height: 190px; }
+#codex-dream-skin-pet[data-motion="float"] { animation: dream-pet-float 3.2s ease-in-out infinite; }
+
+@keyframes dream-pet-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-7px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #codex-dream-skin-pet { animation: none !important; }
+}
+
 html.codex-dream-skin body {
   background: var(--dream-canvas) !important;
   color: var(--dream-text) !important;
-  font-family: "Segoe UI Variable Text", "Segoe UI", "Microsoft YaHei UI", system-ui, sans-serif !important;
+  font-family: var(--dream-font-ui) !important;
+  letter-spacing: var(--dream-ui-tracking);
+}
+
+html.codex-dream-skin.dream-type-editorial {
+  --dream-font-display: Georgia, "Times New Roman", "Songti SC", serif;
+}
+
+html.codex-dream-skin.dream-type-cinematic {
+  --dream-font-ui: Bahnschrift, "Segoe UI Variable Text", "Microsoft YaHei UI", system-ui, sans-serif;
+  --dream-font-display: "Palatino Linotype", Georgia, "Songti SC", serif;
+}
+
+html.codex-dream-skin.dream-type-cinematic :is(h1, h2, [role="heading"]),
+html.codex-dream-skin.dream-type-cinematic .dream-home [data-feature="game-source"] {
+  color: var(--dream-text) !important;
+  -webkit-text-fill-color: var(--dream-text);
+  font-weight: 600 !important;
+  text-shadow: 0 1px color-mix(in oklab, var(--dream-text) 34%, transparent),
+    0 0 18px var(--dream-theme-glow), 0 2px 2px var(--dream-canvas) !important;
+}
+
+html.codex-dream-skin.dream-type-technical {
+  --dream-font-display: "Cascadia Code", Consolas, "Microsoft YaHei UI", monospace;
+}
+
+html.codex-dream-skin.dream-tracking-relaxed {
+  --dream-ui-tracking: .006em;
+  --dream-display-tracking: .025em;
+}
+
+html.codex-dream-skin.dream-tracking-wide {
+  --dream-ui-tracking: .012em;
+  --dream-display-tracking: .085em;
+}
+
+html.codex-dream-skin :is(h1, h2, [role="heading"]),
+html.codex-dream-skin .dream-home [data-feature="game-source"] {
+  font-family: var(--dream-font-display) !important;
+  letter-spacing: var(--dream-display-tracking) !important;
 }
 
 html.codex-dream-skin aside.app-shell-left-panel {
@@ -639,4 +714,59 @@ html.codex-dream-skin.dream-art-wide main.main-surface
     scroll-behavior: auto !important;
     transition-duration: .01ms !important;
   }
+}
+
+html.codex-dream-skin.dream-surface-glass {
+  --dream-material-blur: 18px;
+  --dream-material-saturation: 1.12;
+  --dream-immersive-sidebar: color-mix(in oklab, var(--dream-sidebar) 58%, transparent);
+  --dream-immersive-composer: color-mix(in oklab, var(--dream-surface-raised) 72%, transparent);
+}
+
+html.codex-dream-skin.dream-surface-crystal {
+  --dream-material-blur: 24px;
+  --dream-material-saturation: 1.2;
+  --dream-immersive-sidebar: color-mix(in oklab, var(--dream-sidebar) 52%, transparent);
+  --dream-task-immersive-sidebar: color-mix(in oklab, var(--dream-sidebar) 62%, transparent);
+  --dream-immersive-edge: color-mix(in oklab, var(--dream-surface) 42%, transparent);
+  --dream-immersive-mid: color-mix(in oklab, var(--dream-surface) 27%, transparent);
+  --dream-immersive-far: color-mix(in oklab, var(--dream-surface) 12%, transparent);
+  --dream-immersive-composer: color-mix(in oklab, var(--dream-surface-raised) 56%, var(--dream-accent) 5%);
+}
+
+html.codex-dream-skin.dream-glow-soft {
+  --dream-theme-glow: color-mix(in oklab, var(--dream-accent) 18%, transparent);
+}
+
+html.codex-dream-skin.dream-glow-accent {
+  --dream-theme-glow: color-mix(in oklab, var(--dream-accent) 32%, transparent);
+}
+
+html.codex-dream-skin:is(.dream-surface-glass, .dream-surface-crystal)
+  aside.app-shell-left-panel,
+html.codex-dream-skin:is(.dream-surface-glass, .dream-surface-crystal)
+  main.main-surface > header.app-header-tint,
+html.codex-dream-skin:is(.dream-surface-glass, .dream-surface-crystal)
+  .composer-surface-chrome,
+html.codex-dream-skin:is(.dream-surface-glass, .dream-surface-crystal)
+  .dream-home-utility,
+html.codex-dream-skin:is(.dream-surface-glass, .dream-surface-crystal)
+  .dream-home .group\/home-suggestions button {
+  backdrop-filter: blur(var(--dream-material-blur)) saturate(var(--dream-material-saturation)) !important;
+}
+
+html.codex-dream-skin.dream-surface-crystal .composer-surface-chrome,
+html.codex-dream-skin.dream-surface-crystal .dream-home-utility,
+html.codex-dream-skin.dream-surface-crystal .dream-home .group\/home-suggestions button {
+  border-color: color-mix(in oklab, var(--dream-accent) 42%, var(--dream-line)) !important;
+  background: var(--dream-immersive-composer) !important;
+  box-shadow: inset 0 1px color-mix(in oklab, var(--dream-text) 12%, transparent),
+    inset 0 0 0 1px var(--dream-immersive-line),
+    0 14px 38px color-mix(in oklab, var(--dream-canvas) 34%, transparent),
+    0 0 28px var(--dream-theme-glow) !important;
+}
+
+html.codex-dream-skin.dream-glow-accent :is(h1, h2, [role="heading"]),
+html.codex-dream-skin.dream-glow-accent .dream-home [data-feature="game-source"] {
+  text-shadow: 0 0 18px var(--dream-theme-glow), 0 1px 2px var(--dream-canvas) !important;
 }

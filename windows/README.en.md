@@ -73,10 +73,37 @@ Open `Codex Dream Skin - Tray` to:
 
 - Import a PNG, JPEG, or WebP background.
 - Save the active theme and switch through saved themes.
+- Import a shared `.codexskin` package or export the selected local theme for someone else.
+- Open **Codex Pet** to import-and-enable a `.codexpet` package in one click, then switch or disable pets independently of the theme.
+- Edit appearance, safe area, task-page mode, image focus, and accent color.
 - Pause or resume the skin.
 - Reapply the theme or fully restore Codex.
 
 Import a UI-free wallpaper rather than a preview containing a window, sidebar, composer, text, or buttons. Images may be at most 16 MB, 16384 pixels on either side, and 50 million total pixels.
+
+Each installation keeps its own library under `%LOCALAPPDATA%\CodexDreamSkin`. The Arina Hashimoto theme is bundled by default; additional themes are installed only when the user imports a package. To create one, configure a theme, save it, select it in the library, and choose **Export theme package**. The recipient chooses **Import theme package**, then switches to it from the same list.
+
+A `.codexskin` file is a restricted ZIP containing exactly a root `theme.json` (`schemaVersion: 1`) and its single referenced PNG, JPEG, or WebP image. Import rejects traversal paths, extra or duplicate entries, unsafe metadata, damaged or oversized images, and IDs already installed locally. Validation completes in staging before the theme is added, so a failed import does not change the active theme.
+
+## Create and share Codex pets
+
+The **Codex Pet** window maintains a local pet library independent of themes. **Import and enable** installs and switches to a `.codexpet` package in one operation; double-click or **Switch pet** changes the active pet, while **Disable pet** keeps the library intact.
+
+A `.codexpet` file is a restricted ZIP containing exactly a root `pet.json` and one referenced PNG, JPEG, or WebP image:
+
+```json
+{
+  "schemaVersion": 1,
+  "id": "my-floating-cat",
+  "name": "My floating cat",
+  "image": "pet.png",
+  "position": "bottom-right",
+  "size": "medium",
+  "motion": "float"
+}
+```
+
+Use 1–64 ASCII letters, digits, dots, underscores, or hyphens for `id`, beginning with a letter or digit. `position` accepts `bottom-left` or `bottom-right`; `size` accepts `small`, `medium`, or `large`; `motion` accepts `none` or `float`. ZIP the two files directly at the archive root and rename the archive to `.codexpet`. Import rejects traversal paths, extra or duplicate entries, malformed or oversized images, and IDs already installed locally.
 
 ## Restore and remove shortcuts
 
@@ -103,6 +130,8 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\restore-dream-
 | Dream Skin state root | `%LOCALAPPDATA%\CodexDreamSkin` |
 | Active theme | `%LOCALAPPDATA%\CodexDreamSkin\active-theme` |
 | Saved themes | `%LOCALAPPDATA%\CodexDreamSkin\themes` |
+| Active pet | `%LOCALAPPDATA%\CodexDreamSkin\active-pet` |
+| Installed pets | `%LOCALAPPDATA%\CodexDreamSkin\pets` |
 | Imported image archive | `%LOCALAPPDATA%\CodexDreamSkin\images` |
 | Session state | `%LOCALAPPDATA%\CodexDreamSkin\state.json` |
 | Injector log | `%LOCALAPPDATA%\CodexDreamSkin\injector.log` |

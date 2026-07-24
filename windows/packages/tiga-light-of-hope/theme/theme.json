@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "id": "theme-tiga-light-of-hope",
+  "name": "迪迦·光之希望",
+  "brandSubtitle": "TIGA · LIGHT OF HOPE",
+  "tagline": "让希望的光芒照亮每一次创造。",
+  "projectPrefix": "选择项目 · ",
+  "projectLabel": "◇  选择项目",
+  "statusText": "TIGA MODE ONLINE",
+  "quote": "LIGHT BECOMES HOPE",
+  "image": "tiga-background.png",
+  "appearance": "dark",
+  "art": {
+    "focusX": 0.79,
+    "focusY": 0.44,
+    "safeArea": "left",
+    "taskMode": "ambient"
+  },
+  "palette": {
+    "accent": "#7658F6"
+  },
+  "typography": {
+    "preset": "cinematic",
+    "tracking": "wide"
+  },
+  "effects": {
+    "surface": "crystal",
+    "glow": "accent"
+  }
+}

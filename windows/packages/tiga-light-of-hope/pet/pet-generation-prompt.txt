@@ -1,0 +1,11 @@
+Use case: stylized-concept
+Asset type: transparent Codex desktop pet sprite for a theme-and-pet manager
+Input images: Image 1 is the character/armor reference for Ultraman Tiga; Image 2 is only a mood and palette reference.
+Primary request: Create one cute chibi Ultraman Tiga desktop pet, with the friendly compact proportions and polished soft 3D mascot feel of a built-in Codex desktop pet.
+Subject: recognizable silver helmet crest, large glowing almond eyes, silver armor-like body with red and deep purple flowing chest stripes, bright cyan-blue diamond chest light; small rounded body, short limbs, confident but friendly neutral standing pose, slight three-quarter view.
+Style/medium: clean premium soft 3D mascot illustration, simplified shapes, subtly beveled surfaces, crisp silhouette, polished but not photorealistic.
+Composition/framing: one full-body character centered, generous even padding on all sides, no cropped limbs, no accessories.
+Scene/backdrop: perfectly flat solid #00ff00 chroma-key background for local background removal.
+Lighting/mood: gentle front studio lighting contained entirely on the character.
+Constraints: background must be one uniform #00ff00 with no shadows, gradients, texture, floor plane, reflections, glow spill, or lighting variation; do not use #00ff00 anywhere in the character; no cast shadow, no contact shadow, no reflection; no text, no logo, no watermark, no extra characters; keep the silhouette clean and opaque for background removal.
+Avoid: realistic human proportions, aggressive fighting pose, weapons, scenery, smoke, transparent materials, fur, hair, excessive tiny armor details.
